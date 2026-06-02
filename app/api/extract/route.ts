@@ -3,6 +3,7 @@ import { parsePdf } from '@/lib/pdf/parser'
 import { detectBoundaries, findYForLine } from '@/lib/llm/boundaries'
 import { rasterizePdf } from '@/lib/extraction/rasterize'
 import { extractLetterhead, extractFooter } from '@/lib/extraction/regions'
+import { Region } from '@/types'
 
 export async function POST(req: NextRequest) {
   try {
@@ -37,44 +38,89 @@ export async function POST(req: NextRequest) {
     }
 
     const parsed = await parsePdf(buffer)
-
-    if (!parsed.isReadable) {
-      return NextResponse.json({
-        filename,
-        pageCount: parsed.pageCount,
-        isReadable: false,
-        boundaries: { letterheadLastLine: null, footerFirstLine: null },
-      })
-    }
-
-    const boundaries = await detectBoundaries(parsed.lines)
-    const letterheadY = findYForLine(parsed.lines, boundaries.letterheadLastLine)
-    const footerY = findYForLine(parsed.lines, boundaries.footerFirstLine)
-
     const pages = await rasterizePdf(buffer)
     const page1 = pages[0]
     const lastPage = pages[pages.length - 1]
-    const letterheadImage = letterheadY
-        ? await extractLetterhead(page1, letterheadY)
-        : null
 
-    const footerImage = footerY
-        ? await extractFooter(lastPage, footerY)
-        : null
+    const regions: Region[] = []
+
+    if (!parsed.isReadable) {
+      // scanned PDF — cannot detect letterhead or footer via text
+      regions.push({
+        name: 'letterhead',
+        status: 'not_found',
+        errorMessage: 'Could not detect letterhead — document appears to be a scanned PDF.',
+      })
+      regions.push({
+        name: 'footer',
+        status: 'not_found',
+        errorMessage: 'Could not detect footer — document appears to be a scanned PDF.',
+      })
+    } else {
+      const boundaries = await detectBoundaries(parsed.lines)
+      const letterheadY = findYForLine(parsed.lines, boundaries.letterheadLastLine)
+      const footerY = findYForLine(parsed.lines, boundaries.footerFirstLine)
+
+      // letterhead
+      if (letterheadY) {
+        const letterheadImage = await extractLetterhead(page1, letterheadY)
+        if (letterheadImage) {
+          regions.push({
+            name: 'letterhead',
+            status: 'found',
+            imageUrl: `data:image/png;base64,${letterheadImage.buffer.toString('base64')}`,
+          })
+        } else {
+          regions.push({
+            name: 'letterhead',
+            status: 'error',
+            errorMessage: 'Letterhead detected but could not be extracted.',
+          })
+        }
+      } else {
+        regions.push({
+          name: 'letterhead',
+          status: 'not_found',
+          errorMessage: 'No letterhead detected in this document.',
+        })
+      }
+
+      // footer
+      if (footerY) {
+        const footerImage = await extractFooter(lastPage, footerY)
+        if (footerImage) {
+          regions.push({
+            name: 'footer',
+            status: 'found',
+            imageUrl: `data:image/png;base64,${footerImage.buffer.toString('base64')}`,
+          })
+        } else {
+          regions.push({
+            name: 'footer',
+            status: 'error',
+            errorMessage: 'Footer detected but could not be extracted.',
+          })
+        }
+      } else {
+        regions.push({
+          name: 'footer',
+          status: 'not_found',
+          errorMessage: 'No footer detected in this document.',
+        })
+      }
+    }
+
+    // signature placeholder — coming next
+    regions.push({
+      name: 'signature',
+      status: 'not_found',
+      errorMessage: 'Signature extraction coming soon.',
+    })
 
     return NextResponse.json({
       filename,
       pageCount: parsed.pageCount,
-      isReadable: parsed.isReadable,
-      boundaries,
-      letterheadY,
-      footerY,
-      rasterized: pages.map((p) => ({
-        page: p.page,
-        width: p.width,
-        height: p.height,
-        sizeBytes: p.imageBuffer.length,
-      })),
+      regions,
     })
 
   } catch (err) {
