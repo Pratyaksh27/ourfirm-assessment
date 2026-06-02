@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { parsePdf } from '@/lib/pdf/parser'
+import { detectBoundaries, findYForLine } from '@/lib/llm/boundaries'
 
 export async function POST(req: NextRequest) {
   try {
@@ -35,14 +36,27 @@ export async function POST(req: NextRequest) {
 
     const parsed = await parsePdf(buffer)
 
+    // if scanned PDF, skip LLM boundary detection
+    if (!parsed.isReadable) {
+      return NextResponse.json({
+        filename,
+        pageCount: parsed.pageCount,
+        isReadable: false,
+        boundaries: { letterheadLastLine: null, footerFirstLine: null },
+      })
+    }
+
+    const boundaries = await detectBoundaries(parsed.lines)
+    const letterheadY = findYForLine(parsed.lines, boundaries.letterheadLastLine)
+    const footerY = findYForLine(parsed.lines, boundaries.footerFirstLine)
+
     return NextResponse.json({
       filename,
-      fileSizeBytes: buffer.length,
       pageCount: parsed.pageCount,
       isReadable: parsed.isReadable,
-      itemCount: parsed.items.length,
-      lineCount: parsed.lines.length,
-      sampleLines: parsed.lines.slice(0, 10),
+      boundaries,
+      letterheadY,
+      footerY,
     })
 
   } catch (err) {
