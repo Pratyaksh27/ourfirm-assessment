@@ -33,7 +33,6 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Step 2: parse PDF text + Y positions
     const parsed = await parsePdf(buffer)
 
     return NextResponse.json({
@@ -42,8 +41,8 @@ export async function POST(req: NextRequest) {
       pageCount: parsed.pageCount,
       isReadable: parsed.isReadable,
       itemCount: parsed.items.length,
-      // show first 10 items for testing
-      sampleItems: parsed.items.slice(0, 10),
+      lineCount: parsed.lines.length,
+      sampleLines: parsed.lines.slice(0, 10),
     })
 
   } catch (err) {
