@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { parsePdf } from '@/lib/pdf/parser'
 import { detectBoundaries, findYForLine } from '@/lib/llm/boundaries'
 import { rasterizePdf } from '@/lib/extraction/rasterize'
+import { extractLetterhead, extractFooter } from '@/lib/extraction/regions'
 
 export async function POST(req: NextRequest) {
   try {
@@ -51,6 +52,15 @@ export async function POST(req: NextRequest) {
     const footerY = findYForLine(parsed.lines, boundaries.footerFirstLine)
 
     const pages = await rasterizePdf(buffer)
+    const page1 = pages[0]
+    const lastPage = pages[pages.length - 1]
+    const letterheadImage = letterheadY
+        ? await extractLetterhead(page1, letterheadY)
+        : null
+
+    const footerImage = footerY
+        ? await extractFooter(lastPage, footerY)
+        : null
 
     return NextResponse.json({
       filename,
