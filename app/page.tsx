@@ -25,43 +25,27 @@ export default function Home() {
   })
 
   const handleFileAccepted = async (file: File) => {
-    setAppState({
-      uploadStatus: 'uploading',
-      file,
-    })
+  setAppState({
+    uploadStatus: 'processing',
+    file,
+  })
 
-    const formData = new FormData()
-    formData.append('file', file)
+  await new Promise((resolve) => setTimeout(resolve, 4000))
 
-    try {
-      setAppState((prev) => ({ ...prev, uploadStatus: 'processing' }))
-
-      const response = await fetch('/api/extract', {
-        method: 'POST',
-        body: formData,
-      })
-
-      if (!response.ok) {
-        const { error } = await response.json()
-        throw new Error(error ?? 'Extraction failed.')
-      }
-
-      const result: ExtractionResult = await response.json()
-
-      setAppState((prev) => ({
-        ...prev,
-        uploadStatus: 'done',
-        result,
-      }))
-
-    } catch (err) {
-      setAppState((prev) => ({
-        ...prev,
-        uploadStatus: 'error',
-        errorMessage: err instanceof Error ? err.message : 'Something went wrong.',
-      }))
-    }
-  }
+  setAppState((prev) => ({
+    ...prev,
+    uploadStatus: 'done',
+    result: {
+      filename: file.name,
+      pageCount: 1,
+      regions: [
+        { name: 'letterhead', status: 'not_found', errorMessage: 'No letterhead detected.' },
+        { name: 'signature',  status: 'not_found', errorMessage: 'No signature detected.' },
+        { name: 'footer',     status: 'not_found', errorMessage: 'No footer detected.' },
+      ],
+    },
+  }))
+}
 
   const handleFileRejected = (reason: string) => {
     setAppState({
