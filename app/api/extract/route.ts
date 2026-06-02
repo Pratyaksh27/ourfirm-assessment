@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { parsePdf } from '@/lib/pdf/parser'
 
 export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData()
     const file = formData.get('file')
 
-    // validate file exists
     if (!file || !(file instanceof Blob)) {
       return NextResponse.json(
         { error: 'No file provided.' },
@@ -13,7 +13,6 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // validate file type
     const filename = (file as File).name
     const ext = filename.split('.').pop()?.toLowerCase()
 
@@ -24,11 +23,9 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // convert to buffer for processing
     const arrayBuffer = await file.arrayBuffer()
     const buffer = Buffer.from(arrayBuffer)
 
-    // validate file is not empty
     if (buffer.length === 0) {
       return NextResponse.json(
         { error: 'File is empty or corrupt.' },
@@ -36,11 +33,17 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // stub response — we will expand this step by step
+    // Step 2: parse PDF text + Y positions
+    const parsed = await parsePdf(buffer)
+
     return NextResponse.json({
       filename,
       fileSizeBytes: buffer.length,
-      message: 'File received and validated successfully.',
+      pageCount: parsed.pageCount,
+      isReadable: parsed.isReadable,
+      itemCount: parsed.items.length,
+      // show first 10 items for testing
+      sampleItems: parsed.items.slice(0, 10),
     })
 
   } catch (err) {
