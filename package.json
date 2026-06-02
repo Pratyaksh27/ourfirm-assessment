@@ -3,13 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "cp ./node_modules/pdfjs-dist/build/pdf.worker.min.js ./public/ && next dev",
+    "build": "cp ./node_modules/pdfjs-dist/build/pdf.worker.min.js ./public/ && next build",
     "start": "next start",
     "lint": "next lint"
   },
   "dependencies": {
     "next": "14.2.35",
+    "pdfjs-dist": "^3.11.174",
     "react": "^18",
     "react-dom": "^18",
     "react-dropzone": "^15.0.0"
