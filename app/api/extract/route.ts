@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { parsePdf } from '@/lib/pdf/parser'
 import { detectBoundaries, findYForLine } from '@/lib/llm/boundaries'
+import { rasterizePdf } from '@/lib/extraction/rasterize'
 
 export async function POST(req: NextRequest) {
   try {
@@ -36,7 +37,6 @@ export async function POST(req: NextRequest) {
 
     const parsed = await parsePdf(buffer)
 
-    // if scanned PDF, skip LLM boundary detection
     if (!parsed.isReadable) {
       return NextResponse.json({
         filename,
@@ -50,6 +50,8 @@ export async function POST(req: NextRequest) {
     const letterheadY = findYForLine(parsed.lines, boundaries.letterheadLastLine)
     const footerY = findYForLine(parsed.lines, boundaries.footerFirstLine)
 
+    const pages = await rasterizePdf(buffer)
+
     return NextResponse.json({
       filename,
       pageCount: parsed.pageCount,
@@ -57,6 +59,12 @@ export async function POST(req: NextRequest) {
       boundaries,
       letterheadY,
       footerY,
+      rasterized: pages.map((p) => ({
+        page: p.page,
+        width: p.width,
+        height: p.height,
+        sizeBytes: p.imageBuffer.length,
+      })),
     })
 
   } catch (err) {
