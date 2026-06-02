@@ -25,26 +25,39 @@ export default function Home() {
   })
 
   const handleFileAccepted = async (file: File) => {
-  setAppState({
-    uploadStatus: 'processing',
-    file,
-  })
+  setAppState({ uploadStatus: 'processing', file })
 
-  await new Promise((resolve) => setTimeout(resolve, 4000))
+  const formData = new FormData()
+  formData.append('file', file)
 
-  setAppState((prev) => ({
-    ...prev,
-    uploadStatus: 'done',
-    result: {
-      filename: file.name,
-      pageCount: 1,
-      regions: [
-        { name: 'letterhead', status: 'not_found', errorMessage: 'No letterhead detected.' },
-        { name: 'signature',  status: 'not_found', errorMessage: 'No signature detected.' },
-        { name: 'footer',     status: 'not_found', errorMessage: 'No footer detected.' },
-      ],
-    },
-  }))
+  try {
+    const response = await fetch('/api/extract', {
+      method: 'POST',
+      body: formData,
+    })
+
+    const data = await response.json()
+
+    if (!response.ok) {
+      throw new Error(data.error ?? 'Extraction failed.')
+    }
+
+    console.log('API response:', data)
+
+    // we will replace this with real ExtractionResult once API is fully built
+    setAppState((prev) => ({
+      ...prev,
+      uploadStatus: 'done',
+      result: data,
+    }))
+
+  } catch (err) {
+    setAppState((prev) => ({
+      ...prev,
+      uploadStatus: 'error',
+      errorMessage: err instanceof Error ? err.message : 'Something went wrong.',
+    }))
+  }
 }
 
   const handleFileRejected = (reason: string) => {
