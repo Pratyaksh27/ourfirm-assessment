@@ -3,6 +3,7 @@ import { parsePdf } from '@/lib/pdf/parser'
 import { detectBoundaries, findYForLine } from '@/lib/llm/boundaries'
 import { rasterizePdf } from '@/lib/extraction/rasterize'
 import { extractLetterhead, extractFooter } from '@/lib/extraction/regions'
+import { extractSignature } from '@/lib/extraction/signature'
 import { Region } from '@/types'
 
 export async function POST(req: NextRequest) {
@@ -45,7 +46,6 @@ export async function POST(req: NextRequest) {
     const regions: Region[] = []
 
     if (!parsed.isReadable) {
-      // scanned PDF — cannot detect letterhead or footer via text
       regions.push({
         name: 'letterhead',
         status: 'not_found',
@@ -110,12 +110,23 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // signature placeholder — coming next
-    regions.push({
-      name: 'signature',
-      status: 'not_found',
-      errorMessage: 'Signature extraction coming soon.',
-    })
+    // signature
+    // temporary debug
+    const debugLastPage = lastPage.imageBuffer.toString('base64')
+    const signatureResult = await extractSignature(lastPage)
+    if (signatureResult.found && signatureResult.buffer) {
+      regions.push({
+        name: 'signature',
+        status: 'found',
+        imageUrl: `data:image/png;base64,${signatureResult.buffer.toString('base64')}`,
+      })
+    } else {
+      regions.push({
+        name: 'signature',
+        status: 'not_found',
+        errorMessage: signatureResult.errorMessage ?? 'No signature detected.',
+      })
+    }
 
     return NextResponse.json({
       filename,
